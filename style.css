@@ -1,0 +1,89 @@
+/* The colours follow the sky over the chosen city. */
+#app { --bg: #1b1540; --text: #f5eeda; --dim: #b9b0dc; --line: #453c78; --orb: #f6d98b; --shade: #2d2560; }
+#app[data-sky=dawn] { --bg: #4d3d7c; --text: #fff3e2; --dim: #d8c9ec; --line: #7565a6; --orb: #ffdc9c; --shade: #63529a; }
+#app[data-sky=day] { --bg: #aad7e6; --text: #102f3e; --dim: #33586a; --line: #7fb6c9; --orb: #fff6bf; --shade: #aad7e6; }
+#app[data-sky=dusk] { --bg: #f4a57c; --text: #3a1124; --dim: #6d2f38; --line: #d47f5c; --orb: #ffeaa6; --shade: #f4a57c; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; background: #100c28; overflow: hidden; }
+body { font: 15px/1.25 Roboto, system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button:focus { outline: none; }
+button:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+#app { position: relative; width: 240px; height: 282px; margin: 0 auto; background: var(--bg); color: var(--text); overflow: hidden; }
+
+/* Home */
+#home { position: absolute; inset: 0; display: flex; flex-direction: column; }
+#top { display: flex; justify-content: space-between; gap: 8px; padding: 9px 12px 0; font-size: 14px; font-weight: 600; white-space: nowrap; }
+#city { color: var(--dim); font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+#sky { overflow: visible; width: 240px; height: 84px; flex: none; }
+#arc { stroke: var(--line); }
+#gone { stroke: var(--text); stroke-dasharray: 0 2; }
+#disc { fill: var(--shade); stroke: var(--orb); stroke-width: 1; }
+#lit { fill: var(--orb); stroke: none; }
+[data-sky=day] #disc, [data-sky=dusk] #disc { fill: var(--orb); stroke: var(--text); stroke-width: 2; }
+#label { text-align: center; font-size: 14px; color: var(--dim); }
+#clock { text-align: center; font-size: 46px; line-height: 1.05; font-weight: 300; font-variant-numeric: tabular-nums; }
+#clock.words { font-size: 34px; line-height: 48px; }
+#times { display: flex; justify-content: space-between; padding: 0 14px; margin-top: auto; font-size: 13px; color: var(--dim); }
+#times b { margin-inline-start: 5px; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+#nav { display: flex; gap: 6px; padding: 8px; }
+#nav button { height: 44px; width: 46px; border-radius: 10px; border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+#nav #goDua { flex: 1; }
+#nav svg { width: 20px; height: 20px; }
+#nav button.sel { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+/* Panels */
+#panel { position: absolute; inset: 0; display: flex; flex-direction: column; }
+#panel > div { display: none; }
+#panel[data-show=list] > #list, #panel[data-show=fasts] > #fasts { display: block; }
+#panel[data-show=player] > #player, #panel[data-show=picker] > #picker { display: flex; }
+header { flex: none; height: 40px; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+header button { flex: none; width: 48px; height: 40px; font-size: 13px; font-weight: 600; }
+header svg { width: 22px; height: 22px; margin: auto; }
+#lang { visibility: hidden; }
+[data-show=player] #lang { visibility: visible; }
+h1 { flex: 1; min-width: 0; text-align: center; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; position: relative; }
+#list::-webkit-scrollbar, #text::-webkit-scrollbar { display: none; }
+.row { width: 100%; min-height: 46px; padding: 4px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: start; border-bottom: 1px solid var(--line); }
+.row.sel { background: var(--text); color: var(--bg); }
+.row small { display: block; font-size: 12px; opacity: .8; }
+.row b { flex: none; max-width: 110px; font-weight: 600; text-align: end; }
+
+/* Dua player */
+#player { flex: 1; min-height: 0; flex-direction: column; }
+#text { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 8px 14px; display: flex; }
+#words { margin: auto; text-align: center; font-size: 18px; line-height: 1.4; }
+#words[lang=ar] { font: 25px/1.75 'Noto Naskh Arabic', 'Sakkal Majalla', 'Geeza Pro', serif; }
+#source { flex: none; text-align: center; font-size: 12px; color: var(--dim); padding: 3px 0 5px; }
+#bar { flex: none; height: 4px; background: var(--line); }
+#bar i { display: block; height: 100%; background: var(--text); transform-origin: left; transform: scaleX(0); }
+#controls { flex: none; height: 52px; display: flex; align-items: center; padding: 0 12px 0 4px; }
+#controls button { width: 46px; height: 48px; }
+#controls svg { width: 24px; height: 24px; margin: auto; fill: currentColor; }
+#play svg { width: 32px; height: 32px; }
+#left { margin-inline-start: auto; font-size: 13px; color: var(--dim); text-align: end; font-variant-numeric: tabular-nums; }
+
+/* Fasts */
+#fasts { flex: 1; padding: 10px 12px; text-align: center; }
+#grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+#grid button { height: 30px; border-radius: 8px; border: 1.5px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; }
+#grid button:disabled { border-color: transparent; color: var(--dim); }
+#grid .s1 { background: var(--orb); border-color: var(--orb); color: #2a1b10; }
+#grid .s2 { border-style: dashed; border-color: var(--text); }
+#grid .s3 { background: var(--line); }
+#grid .sel { outline: 2.5px solid var(--text); outline-offset: 1px; }
+#fastInfo { margin-top: 10px; font-weight: 600; }
+#fastSum { font-size: 13px; color: var(--dim); }
+
+/* Adjusting a value */
+#picker { flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+#picker div { display: flex; align-items: center; }
+#picker div button { width: 48px; height: 56px; font-size: 26px; }
+#value { width: 136px; text-align: center; font-size: 28px; }
+#hint { font-size: 13px; color: var(--dim); text-align: center; padding: 0 20px; }
+#ok { height: 44px; padding: 0 28px; border-radius: 10px; background: var(--text); color: var(--bg); font-weight: 600; }

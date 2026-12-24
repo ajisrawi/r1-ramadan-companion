@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=240, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Ramadan Companion</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-sky="night">
+  <main id="home">
+    <div id="top"><span id="day"></span><span id="city"></span></div>
+    <svg id="sky" viewBox="0 0 240 84" aria-hidden="true">
+      <path id="arc" pathLength="1"/><path id="gone" pathLength="1"/>
+      <g id="orb"><circle id="disc" r="13"/><path id="lit"/></g>
+    </svg>
+    <p id="label"></p>
+    <p id="clock"></p>
+    <div id="times"><span>Suhoor ends<b id="fajr"></b></span><span>Iftar<b id="maghrib"></b></span></div>
+    <nav id="nav">
+      <button id="goDua"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span></span></button>
+      <button id="goFasts" aria-label="Fasts"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></button>
+      <button id="goSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg></button>
+    </nav>
+  </main>
+
+  <section id="panel" hidden>
+    <header>
+      <button id="back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1 id="title"></h1>
+      <button id="lang" aria-label="Switch between Arabic and English"></button>
+    </header>
+
+    <div id="list"></div>
+
+    <div id="player">
+      <div id="text"><p id="words"></p></div>
+      <p id="source"></p>
+      <div id="bar"><i></i></div>
+      <div id="controls">
+        <button id="prev" aria-label="Previous dua"><svg viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6zM6 6v12"/></svg></button>
+        <button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path id="playIcon"/></svg></button>
+        <button id="next" aria-label="Next dua"><svg viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM18 6v12"/></svg></button>
+        <span id="left" role="status"></span>
+      </div>
+    </div>
+
+    <div id="fasts"><div id="grid"></div><p id="fastInfo"></p><p id="fastSum"></p></div>
+
+    <div id="picker">
+      <div><button id="less" aria-label="Less">−</button><output id="value"></output><button id="more" aria-label="More">+</button></div>
+      <p id="hint"></p>
+      <button id="ok">Done</button>
+    </div>
+  </section>
+</div>
+<script src="data.js"></script>
+<script src="times.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
