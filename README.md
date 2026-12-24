@@ -38,6 +38,11 @@ Settings to shift either one by up to 30 minutes.
 
 Ramadan dates follow the Umm al-Qura calendar up to 2040. Moon sighting can differ, so the first day and the length can be changed in Settings.
 
+## Updates
+
+The app replaces its saved copy when a new version is published. Settings shows the version, and pressing it fetches the latest.
+For each release, raise the number in `sw.js`, `index.html` and `install.html`.
+
 ## Sources
 
 - Dua text, translation and recordings: [hisnmuslim.com](https://www.hisnmuslim.com) (Hisn al-Muslim). Explanatory notes in the translation are left out.

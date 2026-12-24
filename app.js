@@ -1,5 +1,6 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
+const VERSION = new URL(document.currentScript.src).searchParams.get('v') || '';
 const app = $('app'), HOUR = 36e5, MIN = 6e4, GAP = 0.7;
 
 /* ---------- Saved data ---------- */
@@ -385,7 +386,21 @@ function settings() {
   items.push({ label: 'Time zone', sub: data.clock === null ? 'Automatic' : 'Set by you', value: gmt(offsetIn(place().zone, now())), go: keep(() => go(zones)) });
   items.push({ label: 'Dua volume', value: `${data.volume}%`, go: keep(() => go(volume)) });
   items.push({ label: 'Chime', sub: 'At iftar and end of suhoor', value: data.sound ? 'On' : 'Off', go: keep(() => { data.sound = !data.sound; save(); settings(); if (data.sound) chime(); }) });
+  items.push({ label: 'Version', sub: 'Press to get the latest', value: VERSION, go: update });
   list('Settings', items, settingsAt);
+}
+// Drop the saved copy of the app and load it again. Saved fasts and settings are kept.
+async function update() {
+  const say = (t) => { const s = $('list').children[sel]?.querySelector('small'); if (s) s.textContent = t; };
+  say('Checking');
+  try { await fetch(`sw.js?${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }); }
+  catch { say('No connection'); return; }
+  flush();
+  try {
+    for (const k of await caches.keys()) if (k.startsWith('ramadan-')) await caches.delete(k);
+    await (await navigator.serviceWorker?.getRegistration())?.unregister();
+  } catch {}
+  location.replace(`./?u=${Date.now()}`);
 }
 const methodName = () => (data.method === 'auto' ? `Automatic: ${METHODS[usualMethod(place().cc)].name}` : METHODS[data.method].name);
 const about = (m) => `Fajr ${m.fajr}°, ${m.dusk ? `iftar ${m.dusk}°` : m.iftar ? `iftar sunset +${m.iftar} min` : 'iftar at sunset'}`;

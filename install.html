@@ -39,7 +39,7 @@ function draw() {
   });
   new QRCodeStyling({ width: 300, height: 300, data, qrOptions: { errorCorrectionLevel: 'M' } }).append(box);
 }
-if (location.protocol === 'https:') input.value = new URL('./', location.href).href;
+if (location.protocol === 'https:') input.value = new URL('./?v=3', location.href).href;
 input.addEventListener('input', draw);
 draw();
 </script>
