@@ -1,9 +1,39 @@
 'use strict';
 // Suhoor (Fajr) and iftar (Maghrib) from the sun's position, calculated on the device.
 
-// Fajr angle by country, and minutes some authorities add after sunset. Everyone else uses 18 degrees.
-const FAJR = { SA: 18.5, EG: 19.5, SD: 19.5, LY: 19.5, SY: 19.5, AE: 18.2, MA: 19, US: 15, CA: 15, FR: 12, RU: 16, ID: 20, SG: 20, BN: 20, IR: 17.7 };
-const AFTER_SUNSET = { TR: 7, MA: 5, JO: 5, AE: 3, DZ: 3, PT: 3 };
+// fajr: degrees below the horizon. iftar: minutes after sunset, or dusk: degrees below the horizon.
+// Jordan is matched to the official Amman timetable for 2026.
+const METHODS = {
+  mwl: { name: 'Muslim World League', fajr: 18 },
+  makkah: { name: 'Umm al-Qura, Makkah', fajr: 18.5 },
+  jordan: { name: 'Jordan, Ministry of Awqaf', fajr: 18, iftar: 7 },
+  egypt: { name: 'Egyptian Survey Authority', fajr: 19.5 },
+  karachi: { name: 'Karachi University', fajr: 18 },
+  isna: { name: 'ISNA, North America', fajr: 15 },
+  gulf: { name: 'Gulf region', fajr: 19.5 },
+  kuwait: { name: 'Kuwait', fajr: 18 },
+  qatar: { name: 'Qatar', fajr: 18 },
+  dubai: { name: 'Dubai', fajr: 18.2, iftar: 3 },
+  turkey: { name: 'Turkey, Diyanet', fajr: 18, iftar: 7 },
+  morocco: { name: 'Morocco', fajr: 19, iftar: 5 },
+  algeria: { name: 'Algeria', fajr: 18, iftar: 3 },
+  tunisia: { name: 'Tunisia', fajr: 18 },
+  france: { name: 'France, UOIF', fajr: 12 },
+  portugal: { name: 'Portugal, Lisbon', fajr: 18, iftar: 3 },
+  russia: { name: 'Russia', fajr: 16 },
+  singapore: { name: 'Singapore, MUIS', fajr: 20 },
+  indonesia: { name: 'Indonesia, Kemenag', fajr: 20 },
+  malaysia: { name: 'Malaysia, JAKIM', fajr: 18 },
+  tehran: { name: 'Tehran University', fajr: 17.7, dusk: 4.5 },
+  jafari: { name: 'Jafari, Qum', fajr: 16, dusk: 4 },
+};
+// Used when the method is set to automatic. Countries that are not listed use the Muslim World League.
+const USUAL = { SA: 'makkah', JO: 'jordan', EG: 'egypt', SD: 'egypt', LY: 'egypt', SY: 'egypt', PK: 'karachi', IN: 'karachi', BD: 'karachi', AF: 'karachi', US: 'isna', CA: 'isna', KW: 'kuwait', QA: 'qatar', AE: 'dubai', TR: 'turkey', MA: 'morocco', DZ: 'algeria', TN: 'tunisia', FR: 'france', PT: 'portugal', RU: 'russia', SG: 'singapore', BN: 'singapore', ID: 'indonesia', MY: 'malaysia', IR: 'tehran' };
+const usualMethod = (cc) => USUAL[cc] || 'mwl';
+
+// Places that changed their clocks for good since 2022, in minutes from GMT.
+// A device with older time zone data would show them an hour out.
+const FIXED = { 'Asia/Amman': 180, 'Asia/Damascus': 180, 'Asia/Tehran': 210, 'Asia/Almaty': 300, 'Asia/Qostanay': 300, 'America/Mexico_City': -360, 'America/Monterrey': -360, 'America/Merida': -360, 'America/Chihuahua': -360, 'America/Mazatlan': -420, 'America/Asuncion': -180 };
 
 const DAY = 864e5, RAD = Math.PI / 180;
 const sin = (d) => Math.sin(d * RAD), cos = (d) => Math.cos(d * RAD);
@@ -19,7 +49,13 @@ function sun(ms) {
 }
 
 const formats = {};
+// zone is a time zone name, or a number of minutes from GMT.
 const partsIn = (zone, ms) => {
+  zone = FIXED[zone] ?? zone;
+  if (typeof zone === 'number') {
+    const d = new Date(ms + zone * 6e4);
+    return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes() };
+  }
   const f = formats[zone] = formats[zone] || new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
   const o = {};
   for (const p of f.formatToParts(ms)) o[p.type] = +p.value;
@@ -29,7 +65,9 @@ const partsIn = (zone, ms) => {
 const dateIn = (zone, ms) => { const p = partsIn(zone, ms); return Date.UTC(p.year, p.month - 1, p.day); };
 const clockIn = (zone, ms) => { const p = partsIn(zone, ms); return `${p.hour}:${String(p.minute).padStart(2, '0')}`; };
 
-// place: { cc, lat, lon, zone }. Returns epoch milliseconds, rounded to the careful side.
+const offsetIn = (zone, ms) => { const p = partsIn(zone, ms); return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - ms) / 6e4); };
+
+// place: { cc, lat, lon, zone, method }. Returns epoch milliseconds, rounded to the careful side.
 function fastTimes(date, place, adjust = {}) {
   const lat = Math.max(-64, Math.min(64, place.lat)); // nearer the poles the sun may not set at all
   let noonGuess = date + (12 - place.lon / 15) * 36e5;
@@ -46,12 +84,12 @@ function fastTimes(date, place, adjust = {}) {
     }
     return t;
   };
-  const angle = FAJR[place.cc] || 18;
-  const sunrise = at(0.833, -1), sunset = place.cc === 'IR' ? at(4.5, 1) : at(0.833, 1);
+  const { fajr: angle, dusk = 0.833, iftar = 0 } = METHODS[place.method] || METHODS[usualMethod(place.cc)];
+  const sunrise = at(0.833, -1), sunset = at(dusk, 1);
   const earliest = sunrise - (angle / 60) * (DAY - (at(0.833, 1) - sunrise)); // short summer nights far north
   let fajr = at(angle, -1);
   if (!(fajr > earliest)) fajr = earliest;
-  const maghrib = sunset + (AFTER_SUNSET[place.cc] || 0) * 6e4;
+  const maghrib = sunset + iftar * 6e4;
   return {
     fajr: Math.floor(fajr / 6e4) * 6e4 + (adjust.suhoor || 0) * 6e4,
     maghrib: Math.ceil(maghrib / 6e4) * 6e4 + (adjust.iftar || 0) * 6e4,

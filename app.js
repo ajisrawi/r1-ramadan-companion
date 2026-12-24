@@ -4,7 +4,7 @@ const app = $('app'), HOUR = 36e5, MIN = 6e4, GAP = 0.7;
 
 /* ---------- Saved data ---------- */
 // fasts: year -> { day: 1 fasted, 2 missed, 3 made up }; done: year-day -> 1
-let data = { at: 0, city: null, shift: 0, len: {}, adjust: { suhoor: 0, iftar: 0 }, fasts: {}, done: {}, pos: null, lang: 'ar', volume: 100, sound: true };
+let data = { at: 0, city: null, shift: 0, len: {}, adjust: { suhoor: 0, iftar: 0 }, fasts: {}, done: {}, pos: null, lang: 'ar', method: 'auto', voice: 'muaiqly', clock: null, volume: 100, sound: true };
 const store = () => window.creationStorage?.plain;
 const pack = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))));
 const unpack = (s) => JSON.parse(decodeURIComponent(escape(atob(s))));
@@ -37,7 +37,7 @@ function guessPlace() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return allPlaces().find((p) => p.zone === zone) || placeOf('SA', CITIES.SA.find((c) => c[0] === 'Makkah'));
 }
-const place = () => data.city;
+const place = () => ({ ...data.city, zone: data.clock ?? data.city.zone, method: data.method });
 
 /* ---------- Now ---------- */
 const now = () => Date.now() + (window.testOffset || 0);
@@ -137,7 +137,36 @@ function chime() {
 /* ---------- Dua player ---------- */
 const urlsOf = (id) => (id[0] === 'h'
   ? [`https://www.hisnmuslim.com/audio/ar/${id.slice(1)}.mp3`]
-  : [`https://everyayah.com/data/Alafasy_128kbps/${id}.mp3`, `https://verses.quran.com/Alafasy/mp3/${id}.mp3`]);
+  : [`https://everyayah.com/data/${voice()[1]}/${id}.mp3`, `https://verses.quran.com/Alafasy/mp3/${id}.mp3`]);
+// The recitation chosen in settings; Hisn al-Muslim has one reader only.
+const voice = () => VOICES[data.voice] || VOICES.muaiqly;
+const secs = (id) => (id[0] === 'h' ? CLIPS[id][0] : voice()[2][VERSES.indexOf(id)]);
+
+// Reciters differ in pace, so swap a few of the later duas to bring the session back to 15 minutes.
+const MIDDLE = (ids) => ids.slice(9, -2).filter((id) => id[0] === 'h');
+const SPARE = [...new Set(SESSIONS.flatMap(MIDDLE))];
+function sessionFor(day) {
+  const ids = [...SESSIONS[day - 1]], cost = (id) => secs(id) + GAP;
+  let over = secondsOf(ids) - 900;
+  while (over > 8) {
+    const fits = MIDDLE(ids).filter((id) => cost(id) <= over + 8).sort((a, b) => cost(b) - cost(a));
+    if (!fits.length) break;
+    ids.splice(ids.lastIndexOf(fits[0]), 1);
+    over -= cost(fits[0]);
+  }
+  while (over < -8) {
+    const turn = SPARE.map((_, i) => SPARE[(i + day * 7) % SPARE.length]);
+    const id = turn.find((x) => !ids.includes(x) && cost(x) <= 8 - over);
+    if (!id) break;
+    const last = MIDDLE(ids).pop();
+    ids.splice(last ? ids.lastIndexOf(last) + 1 : ids.length - 2, 0, id);
+    over += cost(id);
+  }
+  return ids;
+}
+
+const level = (id) => (data.volume / 100) * (id[0] === 'h' ? 1 : voice()[3]);
+
 const audio = new Audio(), ahead = new Audio();
 audio.preload = ahead.preload = 'auto';
 const ICON = { play: 'M8 5l11 7-11 7z', pause: 'M7 5h3v14H7zM14 5h3v14h-3z' };
@@ -145,7 +174,10 @@ let run = null, playing = false, status = '', source = 0, gapTimer, touchedAt = 
 
 function openDua(day) {
   const key = `${state().s?.year}-${day}`;
-  startRun({ title: `Day ${day} dua`, ids: SESSIONS[day - 1], day, key }, data.pos?.key === key ? data.pos.i : 0);
+  const ids = sessionFor(day);
+  // Resume by clip, since another reciter can change the list.
+  const at = data.pos?.key === key ? Math.max(0, ids.indexOf(data.pos.id)) : 0;
+  startRun({ title: `Day ${day} dua`, ids, day, key }, at);
 }
 function openIftar() { startRun({ title: 'Iftar dua', ids: ['h176'] }, 0); }
 function startRun(r, i) {
@@ -159,9 +191,10 @@ function cue(i) {
   run.i = i; run.over = false;
   source = 0; status = ''; touchedAt = 0;
   audio.src = urlsOf(run.ids[i])[0];
+  audio.volume = level(run.ids[i]);
   const next = run.ids[i + 1];
   if (next) ahead.src = urlsOf(next)[0]; // have the next one ready
-  if (run.key) { data.pos = { key: run.key, i }; save(); }
+  if (run.key) { data.pos = { key: run.key, id: run.ids[i] }; save(); }
   drawWords(); drawPlayer();
 }
 function play() {
@@ -169,7 +202,6 @@ function play() {
   playing = true;
   if (audio.error) { const at = run.i; cue(at); }
   if (audio.readyState < 3) status = 'Loading';
-  audio.volume = data.volume / 100;
   audio.play().catch((e) => {
     if (e.name === 'NotAllowedError') { playing = false; status = 'Tap play'; drawPlayer(); }
   });
@@ -215,7 +247,7 @@ audio.ontimeupdate = () => {
   // The text moves along with the voice, unless the wheel was used a moment ago.
   const box = $('text'), room = box.scrollHeight - box.clientHeight;
   if (room > 4 && playing && Date.now() - touchedAt > 6000) {
-    const f = audio.currentTime / (audio.duration || CLIPS[run.ids[run.i]][0]);
+    const f = audio.currentTime / (audio.duration || secs(run.ids[run.i]));
     const visible = box.clientHeight / box.scrollHeight;
     // Keep the line being recited near the middle of the box.
     box.scrollTo({ top: room * Math.max(0, Math.min(1, (f - visible / 2) / (1 - visible))), behavior: 'smooth' });
@@ -230,11 +262,11 @@ function drawWords() {
   $('text').scrollTop = 0;
   $('lang').textContent = data.lang === 'ar' ? 'EN' : 'عربي';
 }
-const secondsOf = (ids) => ids.reduce((a, id) => a + CLIPS[id][0] + GAP, 0);
+const secondsOf = (ids) => ids.reduce((a, id) => a + secs(id) + GAP, 0);
 function drawPlayer() {
   if (!run) return;
   const total = secondsOf(run.ids);
-  const gone = run.over ? total : secondsOf(run.ids.slice(0, run.i)) + Math.min(audio.currentTime, CLIPS[run.ids[run.i]][0]);
+  const gone = run.over ? total : secondsOf(run.ids.slice(0, run.i)) + Math.min(audio.currentTime, secs(run.ids[run.i]));
   const left = Math.max(0, Math.round(total - gone));
   $('bar').firstElementChild.style.transform = `scaleX(${gone / total})`;
   put($('left'), status || (run.over ? 'Complete' : `${Math.floor(left / 60)}:${two(left % 60)} left`));
@@ -297,6 +329,7 @@ function home() {
 }
 function back() {
   if (!panel) return;
+  sample.pause();
   if (playing) pause();
   trail.pop();
   const to = trail[trail.length - 1];
@@ -339,17 +372,52 @@ function settings() {
   const keep = (f) => () => { settingsAt = sel; f(); };
   const items = [
     { label: 'City', value: place().name, go: keep(() => go(countries)) },
-    { label: "Another day's dua", go: keep(() => go(days)) },
+    { label: 'Calculation method', sub: methodName(), go: keep(() => go(methods)) },
     { label: 'Adjust suhoor', value: signed(data.adjust.suhoor), go: keep(() => go(() => adjust('suhoor'))) },
     { label: 'Adjust iftar', value: signed(data.adjust.iftar), go: keep(() => go(() => adjust('iftar'))) },
+    { label: 'Quran reciter', sub: voice()[0], go: keep(() => go(voices)) },
+    { label: "Another day's dua", go: keep(() => go(days)) },
   ];
   if (s) {
     items.push({ label: 'First day', sub: 'If your country differs', value: shortDate(s.start), go: keep(() => go(firstDay)) });
     items.push({ label: 'Length', value: `${s.len} days`, go: keep(() => { data.len[s.year] = s.len === 29 ? 30 : 29; save(); settings(); }) });
   }
+  items.push({ label: 'Time zone', sub: data.clock === null ? 'Automatic' : 'Set by you', value: gmt(offsetIn(place().zone, now())), go: keep(() => go(zones)) });
   items.push({ label: 'Dua volume', value: `${data.volume}%`, go: keep(() => go(volume)) });
   items.push({ label: 'Chime', sub: 'At iftar and end of suhoor', value: data.sound ? 'On' : 'Off', go: keep(() => { data.sound = !data.sound; save(); settings(); if (data.sound) chime(); }) });
   list('Settings', items, settingsAt);
+}
+const methodName = () => (data.method === 'auto' ? `Automatic: ${METHODS[usualMethod(place().cc)].name}` : METHODS[data.method].name);
+const about = (m) => `Fajr ${m.fajr}°, ${m.dusk ? `iftar ${m.dusk}°` : m.iftar ? `iftar sunset +${m.iftar} min` : 'iftar at sunset'}`;
+function methods() {
+  const ids = ['auto', ...Object.keys(METHODS)];
+  list('Method', ids.map((id) => {
+    const m = METHODS[id] || METHODS[usualMethod(place().cc)];
+    return { label: id === 'auto' ? 'Automatic' : m.name, sub: id === 'auto' ? `${m.name} for ${countryName(place().cc)}` : about(m), value: id === data.method ? '✓' : '', go() { data.method = id; wasFasting = null; save(); back(); } };
+  }), ids.indexOf(data.method));
+}
+const gmt = (m) => { const a = Math.abs(m); return `GMT${m < 0 ? '−' : '+'}${Math.floor(a / 60)}${a % 60 ? `:${two(a % 60)}` : ''}`; };
+function zones() {
+  const all = Array.from({ length: 27 }, (_, i) => (i - 12) * 60).concat(-210, 210, 270, 330, 345, 390, 570).sort((a, b) => a - b);
+  const pickZone = (m) => () => { data.clock = m; wasFasting = null; save(); back(); };
+  list('Time zone', [
+    { label: 'Automatic', sub: `${data.city.name}, ${gmt(offsetIn(data.city.zone, now()))}`, value: data.clock === null ? '✓' : '', go: pickZone(null) },
+    ...all.map((m) => ({ label: gmt(m), value: data.clock === m ? '✓' : '', go: pickZone(m) })),
+  ], data.clock === null ? 0 : all.indexOf(data.clock) + 1);
+}
+// Choosing a reciter plays a verse, so voices can be compared before going back.
+const sample = new Audio();
+function voices() {
+  const ids = Object.keys(VOICES);
+  list('Quran reciter', ids.map((id, i) => ({
+    label: VOICES[id][0], value: id === data.voice ? '✓' : '',
+    go() {
+      data.voice = id; save();
+      [...$('list').children].forEach((el, n) => { el.querySelector('b').textContent = n === i ? '✓' : ''; });
+      sample.src = urlsOf('002201')[0]; sample.volume = level('002201');
+      sample.play().catch(() => {});
+    },
+  })), Math.max(0, ids.indexOf(data.voice)));
 }
 function days() {
   const st = state(), today = sessionDay(st);
@@ -365,7 +433,7 @@ function countries() {
     ...all.map(({ cc, name }) => ({ label: name, go: () => go(() => cities(cc)) })),
   ], 1 + all.findIndex((c) => c.cc === place().cc));
 }
-function setPlace(p) { data.city = p; wasFasting = null; settingsAt = 0; save(); home(); }
+function setPlace(p) { data.city = p; data.clock = null; wasFasting = null; settingsAt = 0; save(); home(); }
 function cities(cc) {
   list(countryName(cc), CITIES[cc].map((c) => ({ label: c[0], go: () => setPlace(placeOf(cc, c)) })), CITIES[cc].findIndex((c) => c[0] === place().name));
 }

@@ -14,6 +14,9 @@ There are 30 playlists, one per day, each about 15 minutes long. Every session o
 on the Prophet, moves through duas from the Quran and then from the Sunnah, and closes with the Qunut dua and blessings.
 No two days are the same, but individual duas come back during the month.
 
+Choose the Quran reciter in Settings; tapping a name plays a verse. The sessions adjust to stay about 15 minutes at each reciter's pace.
+The Hisn al-Muslim duas have one reader only.
+
 The text scrolls along with the voice, in Arabic or English. If you stop, the session resumes at the same dua.
 The audio is streamed, so it needs a connection. The timings and tracker work offline after the first load.
 
@@ -27,7 +30,9 @@ The audio is streamed, so it needs a connection. The timings and tracker work of
 
 ## Timings
 
-Calculated on the device from the sun's position, using the Fajr angle common in each country (18 degrees where none is set).
+Calculated on the device from the sun's position. Settings has 22 calculation methods; Automatic uses the usual one for the country.
+Jordan is matched to the official 2026 Amman timetable, to within a minute.
+The time zone follows the city (Jordan is GMT+3 all year) and can also be set by hand.
 Suhoor is rounded down to the minute and iftar up. **Check them against your local mosque**, and use
 Settings to shift either one by up to 30 minutes.
 
@@ -36,7 +41,7 @@ Ramadan dates follow the Umm al-Qura calendar up to 2040. Moon sighting can diff
 ## Sources
 
 - Dua text, translation and recordings: [hisnmuslim.com](https://www.hisnmuslim.com) (Hisn al-Muslim). Explanatory notes in the translation are left out.
-- Quran recitation: Mishary Alafasy, from [everyayah.com](https://everyayah.com), with verses.quran.com as a backup
+- Quran recitation: 17 reciters from [everyayah.com](https://everyayah.com). If a verse will not load, Mishary Alafasy from verses.quran.com stands in
 - Quran text: [Tanzil](https://tanzil.net), and the Saheeh International translation, through [alquran.cloud](https://alquran.cloud)
 - Cities: [GeoNames](https://www.geonames.org) (CC BY 4.0)
 
