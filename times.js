@@ -65,7 +65,7 @@ const partsIn = (zone, ms) => {
 const dateIn = (zone, ms) => { const p = partsIn(zone, ms); return Date.UTC(p.year, p.month - 1, p.day); };
 const clockIn = (zone, ms) => { const p = partsIn(zone, ms); return `${p.hour}:${String(p.minute).padStart(2, '0')}`; };
 
-const offsetIn = (zone, ms) => { const p = partsIn(zone, ms); return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - ms) / 6e4); };
+const offsetIn = (zone, ms) => { ms -= ms % 6e4; const p = partsIn(zone, ms); return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - ms) / 6e4); };
 
 // place: { cc, lat, lon, zone, method }. Returns epoch milliseconds, rounded to the careful side.
 function fastTimes(date, place, adjust = {}) {
